@@ -1,0 +1,28 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --color-accent: #D4AF37;
+  --color-accent-dark: #B8860B;
+  --color-bg-dark: #0A0B0D;
+  --color-glass: rgba(26, 29, 36, 0.7);
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-[var(--color-glass)] border border-white/5 rounded-2xl backdrop-blur-md;
+  }
+  
+  .btn-primary {
+    @apply bg-linear-to-br from-[var(--color-accent)] to-[var(--color-accent-dark)] text-black font-semibold shadow-lg shadow-accent/20 hover:opacity-90 transition-all;
+  }
+
+  .accent-text {
+    @apply text-[var(--color-accent)];
+  }
+}
+
+body {
+  @apply bg-[#0A0B0D] text-[#E5E7EB] antialiased;
+}
