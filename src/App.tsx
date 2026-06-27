@@ -18,7 +18,8 @@ import {
   Briefcase,
   ChevronRight,
   TrendingDown,
-  Scale
+  Scale,
+  Download
 } from 'lucide-react';
 import { 
   BarChart, 
@@ -32,6 +33,8 @@ import {
 } from 'recharts';
 import { BRAZIL_STATES, Material, PricingData, MarketInsight } from './types.ts';
 import { getMarketInsight } from './services/geminiService.ts';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 export default function App() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -98,6 +101,303 @@ export default function App() {
       ...prev,
       materials: prev.materials.filter(m => m.id !== id)
     }));
+  };
+
+  const exportToPDF = () => {
+    if (!marketInsight) return;
+
+    const doc = new jsPDF();
+    const now = new Date();
+    const formattedDate = now.toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    // Dark slate & gold accents
+    const primaryColor = [10, 11, 13]; // #0A0B0D (Charcoal/Dark Gray)
+    const accentColor = [212, 175, 55]; // #D4AF37 (Gold accent)
+    const grayBg = [249, 250, 251]; // #F9FAFB
+    const textGray = [75, 85, 99]; // #4B5563
+
+    // Header Stripe (Sleek accent and brand bar)
+    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.rect(0, 0, 210, 15, 'F');
+    doc.setFillColor(accentColor[0], accentColor[1], accentColor[2]);
+    doc.rect(0, 15, 210, 2, 'F');
+
+    // Title / App Brand
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(22);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text("PRECIFICA.BR", 20, 35);
+    
+    // Tiny subtitle
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(156, 163, 175);
+    doc.text("Orçamento Profissional para Freelancers & Empreendedores", 20, 42);
+
+    // Date
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(textGray[0], textGray[1], textGray[2]);
+    doc.text(`GERADO EM: ${formattedDate}`, 190, 35, { align: 'right' });
+
+    // Header separator line
+    doc.setDrawColor(229, 231, 235);
+    doc.line(20, 48, 190, 48);
+
+    // --- SEÇÃO 1: INFORMAÇÕES DO PROJETO ---
+    doc.setFillColor(grayBg[0], grayBg[1], grayBg[2]);
+    doc.rect(20, 54, 170, 35, 'F');
+    doc.setDrawColor(229, 231, 235);
+    doc.rect(20, 54, 170, 35, 'D');
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text("INFO DO PROJETO / CATEGORIA DO SERVIÇO", 25, 62);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(55, 65, 81);
+    doc.text("Serviço / Categoria:", 25, 72);
+    doc.setFont("helvetica", "bold");
+    doc.text(data.category || "-", 60, 72);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(55, 65, 81);
+    doc.text("Estado / Região:", 25, 80);
+    doc.setFont("helvetica", "bold");
+    doc.text(data.region || "-", 60, 80);
+
+    doc.setFont("helvetica", "normal");
+    doc.text("Cidade:", 120, 80);
+    doc.setFont("helvetica", "bold");
+    doc.text(data.city || "Não especificado", 135, 80);
+
+    // --- SEÇÃO 2: DETALHAMENTO DE CUSTOS OBTIDOS ---
+    let currentY = 100;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text("DETALHAMENTO DE CUSTOS OPERACIONAIS (R$)", 20, currentY);
+    currentY += 5;
+
+    const tableData = [
+      ["Tipo de Custo", "Fórmula / Critério de Rateio", "Valor Equivalente"],
+      [
+        "Mão de Obra de Produção", 
+        `R$ ${data.laborCostPerHour.toFixed(2)}/h × ${data.timeSpentHours.toFixed(2)}h`, 
+        `R$ ${calculations.labor.toFixed(2)}`
+      ],
+      [
+        "Insumos & Materiais", 
+        `${data.materials.length} material(is) relacionado(s)`, 
+        `R$ ${calculations.materialsTotal.toFixed(2)}`
+      ],
+      [
+        "Fração Custos Fixos (Rateio)", 
+        `Rateio de Custo Fixo de R$ ${data.overheadMonthly.toFixed(2)}/mês`, 
+        `R$ ${calculations.overheadPerProject.toFixed(2)}`
+      ],
+      [
+        "Custo Operacional Total (Break-even)", 
+        "Limite mínimo de viabilidade (sem margem)", 
+        `R$ ${calculations.totalCost.toFixed(2)}`
+      ]
+    ];
+
+    autoTable(doc, {
+      startY: currentY,
+      head: [tableData[0]],
+      body: tableData.slice(1),
+      theme: 'grid',
+      headStyles: {
+        fillColor: [17, 24, 39], // tailwind gray 900
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8.5
+      },
+      styles: {
+        fontSize: 8,
+        cellPadding: 4,
+        lineColor: [229, 231, 235],
+        textColor: [55, 65, 81]
+      },
+      columnStyles: {
+        0: { fontStyle: 'bold', cellWidth: 60 },
+        1: { cellWidth: 75 },
+        2: { fontStyle: 'bold', halign: 'right', cellWidth: 35 }
+      },
+      margin: { left: 20, right: 20 },
+      didParseCell: function (cellData) {
+        // highlight break-even / cumulative sum row
+        if (cellData.row.index === 3) {
+          cellData.cell.styles.fillColor = [243, 244, 246];
+          cellData.cell.styles.textColor = [17, 24, 39];
+          cellData.cell.styles.fontStyle = 'bold';
+        }
+      }
+    });
+
+    currentY = (doc as any).lastAutoTable.finalY + 12;
+
+    // --- SEÇÃO 3: ESTRATÉGIA COMERCIAL ---
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text("ESTRATÉGIA COMERCIAL & PREÇO SUGERIDO", 20, currentY);
+    currentY += 5;
+
+    // Golden / Slate Gray card
+    doc.setFillColor(249, 250, 251);
+    doc.setDrawColor(229, 231, 235);
+    doc.rect(20, currentY, 170, 32, 'FD');
+
+    // Accent left bar
+    doc.setFillColor(accentColor[0], accentColor[1], accentColor[2]);
+    doc.rect(20, currentY, 2, 32, 'F');
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(107, 114, 128);
+    doc.text("MARGEM DESEJADA", 26, currentY + 10);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text(`${data.targetMargin}%`, 26, currentY + 18);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(107, 114, 128);
+    doc.text("PREÇO DE ALVO CALCULADO", 65, currentY + 10);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text(`R$ ${calculations.targetPrice.toFixed(2)}`, 65, currentY + 18);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+    doc.text("PREÇO FINAL SUGERIDO (IA)", 125, currentY + 10);
+    
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text(`R$ ${marketInsight.suggestedPrice.toFixed(2)}`, 125, currentY + 19);
+
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(7.5);
+    doc.setTextColor(156, 163, 175);
+    doc.text("Recomendação baseada em benchmark regional", 125, currentY + 25);
+
+    currentY += 40;
+
+    // --- SEÇÃO 4: BENCHMARK REGIONAL & DETALHES DE MERCADO ---
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text(`BENCHMARK REGIONAL PARA ${data.region.toUpperCase()}`, 20, currentY);
+    currentY += 5;
+
+    doc.setFillColor(243, 244, 246);
+    doc.rect(20, currentY, 170, 18, 'F');
+    doc.setDrawColor(229, 231, 235);
+    doc.rect(20, currentY, 170, 18, 'D');
+
+    // Horizontal statistics
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(107, 114, 128);
+    doc.text("PROJETADO DE ACORDO COM COMPARAÇÃO DIRETA DE CONCORRENTES REGIONAIS", 25, currentY + 5);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(55, 65, 81);
+    doc.text("Preço Mínimo: ", 25, currentY + 12);
+    doc.setFont("helvetica", "bold");
+    doc.text(`R$ ${marketInsight.low.toFixed(2)}`, 45, currentY + 12);
+
+    doc.setFont("helvetica", "normal");
+    doc.text("Preço Médio: ", 80, currentY + 12);
+    doc.setFont("helvetica", "bold");
+    doc.text(`R$ ${marketInsight.average.toFixed(2)}`, 100, currentY + 12);
+
+    doc.setFont("helvetica", "normal");
+    doc.text("Preço Premium: ", 135, currentY + 12);
+    doc.setFont("helvetica", "bold");
+    doc.text(`R$ ${marketInsight.high.toFixed(2)}`, 158, currentY + 12);
+
+    currentY += 26;
+
+    // --- SEÇÃO 5: JUSTIFICATIVA & ANÁLISE IA DO GEMINI ---
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text("AVALIAÇÃO E JUSTIFICATIVA DO CONSULTOR IA:", 20, currentY);
+    currentY += 5;
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(75, 85, 99);
+    const splitJustify = doc.splitTextToSize(marketInsight.justification, 170);
+    doc.text(splitJustify, 20, currentY);
+    currentY += (splitJustify.length * 4) + 6;
+
+    // Safety multi-page check
+    if (currentY + 45 > 280) {
+      doc.addPage();
+      currentY = 25;
+    }
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text("DIAGNÓSTICO E VIABILIDADE DE MERCADO:", 20, currentY);
+    currentY += 5;
+
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(8.5);
+    doc.setTextColor(55, 65, 81);
+    const splitAnalysis = doc.splitTextToSize(marketInsight.analysis, 170);
+    doc.text(splitAnalysis, 20, currentY);
+    currentY += (splitAnalysis.length * 4) + 10;
+
+    // Safety page check
+    if (currentY + 25 > 280) {
+      doc.addPage();
+      currentY = 25;
+    }
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.text("Fatores Competitivos Regionais Identificados:", 20, currentY);
+    currentY += 5;
+
+    marketInsight.regionalFactors.forEach((factor) => {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+      doc.text("• ", 25, currentY);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(55, 65, 81);
+      doc.text(factor, 28, currentY);
+      currentY += 5;
+    });
+
+    // Final Footer Note
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(156, 163, 175);
+    doc.text("Precifica.BR • Orçamento Estratégico Independente de Serviços", 105, 287, { align: 'center' });
+
+    doc.save(`PrecificaBR_Relatorio_${(data.category || "Orcamento").trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}.pdf`);
   };
 
   return (
@@ -194,7 +494,7 @@ export default function App() {
                     <button 
                       onClick={addMaterial}
                       id="add_material"
-                      className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest accent-text hover:opacity-80 transition-opacity"
+                      className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest accent-text hover:opacity-80 transition-opacity animate-none"
                     >
                       <Plus className="w-4 h-4" /> Adicionar Material
                     </button>
@@ -224,7 +524,7 @@ export default function App() {
                         </div>
                         <button 
                           onClick={() => removeMaterial(m.id)}
-                          className="p-2 text-gray-600 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+                          className="p-2 text-gray-600 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -282,7 +582,7 @@ export default function App() {
                   <button 
                     onClick={() => setStep(2)}
                     id="go_to_market"
-                    className="btn-primary w-full py-5 rounded-xl text-sm flex items-center justify-center gap-3 group"
+                    className="btn-primary w-full py-4 rounded-xl text-sm flex items-center justify-center gap-3 group cursor-pointer"
                   >
                     CONSULTAR MERCADO <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                   </button>
@@ -358,7 +658,7 @@ export default function App() {
                   <button 
                     onClick={fetchMarketData}
                     disabled={!data.category || isLoadingMarket}
-                    className="btn-primary w-full py-6 rounded-2xl text-lg flex items-center justify-center gap-4 disabled:opacity-30 disabled:cursor-not-allowed shadow-3xl"
+                    className="btn-primary w-full py-6 rounded-2xl text-lg flex items-center justify-center gap-4 disabled:opacity-30 disabled:cursor-not-allowed shadow-3xl cursor-pointer"
                   >
                     {isLoadingMarket ? (
                       <>
@@ -371,7 +671,7 @@ export default function App() {
                   </button>
                   <button 
                     onClick={() => setStep(1)}
-                    className="w-full py-4 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-white transition-colors"
+                    className="w-full py-4 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-white transition-colors cursor-pointer"
                   >
                     REVER CUSTOS OPERACIONAIS
                   </button>
@@ -391,17 +691,25 @@ export default function App() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                 {/* Visual Chart */}
                 <div className="lg:col-span-12 xl:col-span-8 glass-card p-10 shadow-3xl space-y-10 border-white/10">
-                  <div className="flex items-center justify-between border-b border-gray-800 pb-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-800 pb-6">
                     <div>
                       <h2 className="text-2xl font-light tracking-widest uppercase">Benchmark <span className="accent-text font-bold">Regional</span></h2>
                       <p className="text-[10px] font-bold text-gray-500 uppercase tracking-[0.2em] mt-2">Sua posição competitiva em {data.region}</p>
                     </div>
-                    <button 
-                      onClick={() => setStep(2)}
-                      className="text-[10px] font-bold uppercase tracking-widest bg-white/5 px-4 py-2 rounded-full hover:bg-white/10 transition-colors"
-                    >
-                      Nova Pesquisa
-                    </button>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button 
+                        onClick={exportToPDF}
+                        className="text-[10px] font-bold uppercase tracking-widest bg-accent hover:bg-accent/80 text-black px-4 py-2.5 rounded-full transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Baixar Relatório em PDF
+                      </button>
+                      <button 
+                        onClick={() => setStep(2)}
+                        className="text-[10px] font-bold uppercase tracking-widest bg-white/5 px-4 py-2.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+                      >
+                        Nova Pesquisa
+                      </button>
+                    </div>
                   </div>
 
                   <div className="h-80 w-full font-mono text-[10px]">
@@ -505,7 +813,7 @@ export default function App() {
                       <button 
                         onClick={fetchMarketData}
                         disabled={isLoadingMarket}
-                        className="w-full mt-2 py-2 text-[8px] font-bold uppercase tracking-widest bg-accent/10 accent-text rounded hover:bg-accent/20 transition-colors disabled:opacity-50"
+                        className="w-full mt-2 py-2 text-[8px] font-bold uppercase tracking-widest bg-accent/10 accent-text rounded hover:bg-accent/20 transition-colors disabled:opacity-50 cursor-pointer"
                       >
                         {isLoadingMarket ? "Processando..." : "Atualizar Insights IA"}
                       </button>
@@ -575,7 +883,7 @@ export default function App() {
                     </div>
                     <button 
                       onClick={() => setStep(1)}
-                      className="mt-10 py-4 text-[9px] font-bold uppercase tracking-[0.4em] text-gray-600 hover:text-accent transition-colors flex items-center justify-center gap-2 border-t border-gray-800"
+                      className="mt-10 py-4 text-[9px] font-bold uppercase tracking-[0.4em] text-gray-600 hover:text-accent transition-colors flex items-center justify-center gap-2 border-t border-gray-800 cursor-pointer"
                     >
                       Reiniciar Consultoria
                     </button>
