@@ -19,7 +19,9 @@ import {
   ChevronRight,
   TrendingDown,
   Scale,
-  Download
+  Download,
+  Lock,
+  Unlock
 } from 'lucide-react';
 import { 
   BarChart, 
@@ -36,8 +38,22 @@ import { getMarketInsight } from './services/geminiService.ts';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
+// Link da plataforma de pagamento (ex: Kiwify, Hotmart, etc.)
+const CHECKOUT_URL = "https://pay.kiwify.com.br/YOUR_PAYMENT_LINK"; // Altere para seu link de checkout real
+
 export default function App() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [isPremium, setIsPremium] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('precifica_premium') === 'true';
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('precifica_premium', String(isPremium));
+  }, [isPremium]);
+
   const [data, setData] = useState<PricingData>({
     laborCostPerHour: 8.02, // R$ 1.412 / 176h (Salário Mínimo 2024/2025)
     timeSpentHours: 2,
@@ -494,7 +510,7 @@ export default function App() {
                     <button 
                       onClick={addMaterial}
                       id="add_material"
-                      className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest accent-text hover:opacity-80 transition-opacity animate-none"
+                      className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest accent-text hover:opacity-80 transition-opacity"
                     >
                       <Plus className="w-4 h-4" /> Adicionar Material
                     </button>
@@ -524,7 +540,7 @@ export default function App() {
                         </div>
                         <button 
                           onClick={() => removeMaterial(m.id)}
-                          className="p-2 text-gray-600 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
+                          className="p-2 text-gray-600 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -582,7 +598,7 @@ export default function App() {
                   <button 
                     onClick={() => setStep(2)}
                     id="go_to_market"
-                    className="btn-primary w-full py-4 rounded-xl text-sm flex items-center justify-center gap-3 group cursor-pointer"
+                    className="btn-primary w-full py-5 rounded-xl text-sm flex items-center justify-center gap-3 group"
                   >
                     CONSULTAR MERCADO <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                   </button>
@@ -658,7 +674,7 @@ export default function App() {
                   <button 
                     onClick={fetchMarketData}
                     disabled={!data.category || isLoadingMarket}
-                    className="btn-primary w-full py-6 rounded-2xl text-lg flex items-center justify-center gap-4 disabled:opacity-30 disabled:cursor-not-allowed shadow-3xl cursor-pointer"
+                    className="btn-primary w-full py-6 rounded-2xl text-lg flex items-center justify-center gap-4 disabled:opacity-30 disabled:cursor-not-allowed shadow-3xl"
                   >
                     {isLoadingMarket ? (
                       <>
@@ -671,7 +687,7 @@ export default function App() {
                   </button>
                   <button 
                     onClick={() => setStep(1)}
-                    className="w-full py-4 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-white transition-colors cursor-pointer"
+                    className="w-full py-4 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-white transition-colors"
                   >
                     REVER CUSTOS OPERACIONAIS
                   </button>
@@ -688,29 +704,146 @@ export default function App() {
               animate={{ opacity: 1, scale: 1 }}
               className="space-y-8"
             >
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                {/* Visual Chart */}
-                <div className="lg:col-span-12 xl:col-span-8 glass-card p-10 shadow-3xl space-y-10 border-white/10">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-800 pb-6">
-                    <div>
-                      <h2 className="text-2xl font-light tracking-widest uppercase">Benchmark <span className="accent-text font-bold">Regional</span></h2>
-                      <p className="text-[10px] font-bold text-gray-500 uppercase tracking-[0.2em] mt-2">Sua posição competitiva em {data.region}</p>
+              {!isPremium ? (
+                /* Paywall Screen for maximum conversion */
+                <div className="max-w-2xl mx-auto py-6">
+                  <div className="glass-card p-8 md:p-12 shadow-3xl border-white/10 relative overflow-hidden flex flex-col items-center text-center space-y-8">
+                    {/* Background gold glow */}
+                    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-80 h-80 bg-accent/15 rounded-full blur-3xl -z-10" />
+
+                    {/* Locked Icon Badge */}
+                    <div className="w-16 h-16 rounded-full bg-accent/10 flex items-center justify-center border border-accent/20 text-accent">
+                      <Lock className="w-8 h-8" />
                     </div>
-                    <div className="flex flex-wrap items-center gap-3">
+
+                    {/* Launch badge */}
+                    <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-amber-500/10 text-accent border border-amber-500/20 uppercase tracking-widest">
+                      PROMOÇÃO DE LANÇAMENTO 🚀
+                    </span>
+
+                    {/* Title and Description */}
+                    <div className="space-y-3">
+                      <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white leading-tight">
+                        Descubra o Seu Preço Justo com IA <span className="accent-text">🧠</span>
+                      </h2>
+                      <p className="text-sm text-gray-400 max-w-lg mx-auto leading-relaxed">
+                        Nossa Inteligência Artificial já processou os seus custos e analisou o mercado da sua região. Desbloqueie o seu resultado agora!
+                      </p>
+                    </div>
+
+                    {/* Benefits List */}
+                    <div className="w-full max-w-md bg-white/5 border border-white/5 rounded-2xl p-6 text-left space-y-4">
+                      <div className="flex items-start gap-3">
+                        <div className="w-5 h-5 rounded-full bg-accent/25 flex items-center justify-center text-accent shrink-0 mt-0.5 font-bold text-xs">
+                          📊
+                        </div>
+                        <p className="text-sm text-gray-300">
+                          Veja o <span className="text-white font-bold">Preço Final Sugerido</span> exato para não ter prejuízo.
+                        </p>
+                      </div>
+
+                      <div className="flex items-start gap-3">
+                        <div className="w-5 h-5 rounded-full bg-accent/25 flex items-center justify-center text-accent shrink-0 mt-0.5 font-bold text-xs">
+                          💡
+                        </div>
+                        <p className="text-sm text-gray-300">
+                          Acesse a <span className="text-white font-bold">análise comercial exclusiva</span> gerada pelo Gemini.
+                        </p>
+                      </div>
+
+                      <div className="flex items-start gap-3">
+                        <div className="w-5 h-5 rounded-full bg-accent/25 flex items-center justify-center text-accent shrink-0 mt-0.5 font-bold text-xs">
+                          📄
+                        </div>
+                        <p className="text-sm text-gray-300">
+                          Baixe o <span className="text-white font-bold">relatório completo em PDF</span> para enviar aos seus clientes.
+                        </p>
+                      </div>
+
+                      <div className="flex items-start gap-3">
+                        <div className="w-5 h-5 rounded-full bg-accent/25 flex items-center justify-center text-accent shrink-0 mt-0.5 font-bold text-xs">
+                          📈
+                        </div>
+                        <p className="text-sm text-gray-300">
+                          Descubra a sua <span className="text-white font-bold">margem de lucro real</span> calculada automaticamente.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Price Offer Section */}
+                    <div className="space-y-1">
+                      <p className="text-[10px] text-gray-500 uppercase tracking-[0.2em] font-bold">
+                        Acesso Vitalício
+                      </p>
+                      <div className="flex items-baseline justify-center gap-2">
+                        <span className="text-gray-500 line-through text-sm">De R$ 49,90</span>
+                        <span className="text-gray-400 text-sm">por apenas</span>
+                      </div>
+                      <div className="text-4xl md:text-5xl font-extrabold text-[#D4AF37] tracking-tight">
+                        R$ 19,90
+                      </div>
+                      <p className="text-xs text-gray-500 max-w-sm mx-auto pt-2">
+                        Pague uma vez e use para sempre, com direito a todas as atualizações.
+                      </p>
+                    </div>
+
+                    {/* CTA Button */}
+                    <motion.a
+                      href={CHECKOUT_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      whileHover={{ scale: 1.02, y: -2 }}
+                      whileTap={{ scale: 0.98 }}
+                      className="w-full max-w-md py-4.5 bg-accent hover:bg-accent/90 text-black font-extrabold uppercase tracking-widest rounded-xl text-center shadow-lg shadow-accent/20 transition-all flex items-center justify-center gap-2 text-sm cursor-pointer"
+                    >
+                      🚀 DESBLOQUEAR MEU RESULTADO AGORA
+                    </motion.a>
+
+                    {/* Simulation bypass (subtle and excellent for user verification) */}
+                    <div className="pt-4 border-t border-white/5 w-full">
                       <button 
-                        onClick={exportToPDF}
-                        className="text-[10px] font-bold uppercase tracking-widest bg-accent hover:bg-accent/80 text-black px-4 py-2.5 rounded-full transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20 cursor-pointer"
+                        onClick={() => setIsPremium(true)}
+                        className="text-[10px] text-gray-600 hover:text-accent font-bold uppercase tracking-widest transition-colors cursor-pointer"
                       >
-                        <Download className="w-3.5 h-3.5" /> Baixar Relatório em PDF
-                      </button>
-                      <button 
-                        onClick={() => setStep(2)}
-                        className="text-[10px] font-bold uppercase tracking-widest bg-white/5 px-4 py-2.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
-                      >
-                        Nova Pesquisa
+                        [ Modo Teste: Simular Liberação de Acesso ]
                       </button>
                     </div>
                   </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                  {/* Visual Chart */}
+                  <div className="lg:col-span-12 xl:col-span-8 glass-card p-10 shadow-3xl space-y-10 border-white/10">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-800 pb-6">
+                      <div>
+                        <h2 className="text-2xl font-light tracking-widest uppercase">Benchmark <span className="accent-text font-bold">Regional</span></h2>
+                        <p className="text-[10px] font-bold text-gray-500 uppercase tracking-[0.2em] mt-2">Sua posição competitiva em {data.region}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="text-[9px] font-bold uppercase tracking-widest bg-accent/10 border border-accent/20 text-accent px-3 py-2.5 rounded-full flex items-center gap-1.5 select-none">
+                          <Unlock className="w-3 h-3" /> PREMIUM ATIVO
+                        </span>
+                        <button 
+                          onClick={() => setIsPremium(false)}
+                          className="text-[9px] font-bold uppercase tracking-widest bg-white/5 hover:bg-white/10 text-gray-500 hover:text-white px-3 py-2.5 rounded-full transition-all cursor-pointer"
+                          title="Voltar para a tela de vendas"
+                        >
+                          Bloquear (Modo Teste)
+                        </button>
+                        <button 
+                          onClick={exportToPDF}
+                          className="text-[10px] font-bold uppercase tracking-widest bg-accent hover:bg-accent/80 text-black px-4 py-2.5 rounded-full transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" /> Baixar Relatório em PDF
+                        </button>
+                        <button 
+                          onClick={() => setStep(2)}
+                          className="text-[10px] font-bold uppercase tracking-widest bg-white/5 px-4 py-2.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+                        >
+                          Nova Pesquisa
+                        </button>
+                      </div>
+                    </div>
 
                   <div className="h-80 w-full font-mono text-[10px]">
                     <ResponsiveContainer width="100%" height="100%">
@@ -813,7 +946,7 @@ export default function App() {
                       <button 
                         onClick={fetchMarketData}
                         disabled={isLoadingMarket}
-                        className="w-full mt-2 py-2 text-[8px] font-bold uppercase tracking-widest bg-accent/10 accent-text rounded hover:bg-accent/20 transition-colors disabled:opacity-50 cursor-pointer"
+                        className="w-full mt-2 py-2 text-[8px] font-bold uppercase tracking-widest bg-accent/10 accent-text rounded hover:bg-accent/20 transition-colors disabled:opacity-50"
                       >
                         {isLoadingMarket ? "Processando..." : "Atualizar Insights IA"}
                       </button>
@@ -883,14 +1016,15 @@ export default function App() {
                     </div>
                     <button 
                       onClick={() => setStep(1)}
-                      className="mt-10 py-4 text-[9px] font-bold uppercase tracking-[0.4em] text-gray-600 hover:text-accent transition-colors flex items-center justify-center gap-2 border-t border-gray-800 cursor-pointer"
+                      className="mt-10 py-4 text-[9px] font-bold uppercase tracking-[0.4em] text-gray-600 hover:text-accent transition-colors flex items-center justify-center gap-2 border-t border-gray-800"
                     >
                       Reiniciar Consultoria
                     </button>
                   </div>
                 </div>
               </div>
-            </motion.div>
+            )}
+          </motion.div>
           )}
         </AnimatePresence>
       </main>
