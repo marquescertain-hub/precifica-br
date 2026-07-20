@@ -39,7 +39,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
 // Link da plataforma de pagamento (ex: Kiwify, Hotmart, etc.)
-const CHECKOUT_URL = "https://pay.kiwify.com.br/YOUR_PAYMENT_LINK"; // Altere para seu link de checkout real
+const CHECKOUT_URL = "https://pay.kiwify.com.br/n8IR6gl"; // Altere para seu link de checkout real
 
 export default function App() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
